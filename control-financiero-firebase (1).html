@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control Financiero</title>
+<!-- Firebase Realtime Database: https://control-financiero-e4c99-default-rtdb.firebaseio.com -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f4f6fa; color: #1a1a2e; font-size: 14px; }
+
+  /* Header */
+  .app-header { background: #1a1a2e; color: #fff; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .app-header h1 { font-size: 18px; font-weight: 600; letter-spacing: 0.3px; }
+  .app-header span { font-size: 12px; color: #8899aa; }
+
+  /* Tabs */
+  .tabs { display: flex; background: #fff; border-bottom: 1.5px solid #e0e6ef; padding: 0 24px; gap: 0; }
+  .tab-btn { padding: 12px 20px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: none; color: #6b7a99; border-bottom: 3px solid transparent; margin-bottom: -1.5px; transition: color 0.15s, border-color 0.15s; white-space: nowrap; }
+  .tab-btn.active { color: #2563eb; border-bottom-color: #2563eb; }
+  .tab-btn:hover:not(.active) { color: #1a1a2e; }
+
+  /* Content */
+  .tab-content { display: none; padding: 24px; }
+  .tab-content.active { display: block; }
+
+  /* Summary cards */
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .sum-card { background: #fff; border-radius: 10px; padding: 14px 18px; border: 1px solid #e0e6ef; }
+  .sum-card .label { font-size: 11px; color: #6b7a99; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .sum-card .value { font-size: 20px; font-weight: 700; }
+  .sum-card.green .value { color: #16a34a; }
+  .sum-card.red .value { color: #dc2626; }
+  .sum-card.blue .value { color: #2563eb; }
+  .sum-card.amber .value { color: #d97706; }
+  .sum-card.purple .value { color: #7c3aed; }
+
+  /* Toolbar */
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  .toolbar button { padding: 8px 16px; border-radius: 6px; border: 1px solid #e0e6ef; font-size: 13px; cursor: pointer; font-weight: 500; transition: background 0.12s; }
+  .btn-primary { background: #2563eb; color: #fff; border-color: #2563eb !important; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-secondary { background: #fff; color: #374151; }
+  .btn-secondary:hover { background: #f4f6fa; }
+  .btn-danger { background: #fff; color: #dc2626; border-color: #fca5a5 !important; }
+  .btn-danger:hover { background: #fef2f2; }
+  .btn-success { background: #16a34a; color: #fff; border-color: #16a34a !important; }
+  .btn-success:hover { background: #15803d; }
+
+  .toolbar input[type=text], .toolbar input[type=date], .toolbar select {
+    padding: 7px 11px; border: 1px solid #e0e6ef; border-radius: 6px; font-size: 13px; background: #fff; color: #1a1a2e;
+  }
+  .toolbar input[type=text] { min-width: 180px; }
+
+  /* Modal */
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(15,20,40,0.45); z-index: 100; align-items: center; justify-content: center; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #fff; border-radius: 14px; padding: 28px 28px 24px; width: 640px; max-width: 96vw; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.18); }
+  .modal h2 { font-size: 16px; font-weight: 700; margin-bottom: 20px; color: #1a1a2e; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  .form-group label { font-size: 12px; font-weight: 600; color: #4b5563; text-transform: uppercase; letter-spacing: 0.4px; }
+  .form-group input, .form-group select, .form-group textarea {
+    padding: 8px 11px; border: 1px solid #d1d9e8; border-radius: 6px; font-size: 13px; background: #fff; color: #1a1a2e;
+    transition: border-color 0.12s;
+  }
+  .form-group input:focus, .form-group select:focus { outline: none; border-color: #2563eb; }
+  .form-group input[readonly] { background: #f4f6fa; color: #6b7a99; }
+  .form-divider { grid-column: 1 / -1; border-top: 1px solid #e0e6ef; margin: 4px 0; }
+  .form-section-label { grid-column: 1 / -1; font-size: 11px; font-weight: 700; color: #2563eb; text-transform: uppercase; letter-spacing: 0.8px; margin-top: 4px; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; padding-top: 16px; border-top: 1px solid #e0e6ef; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid #e0e6ef; background: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 900px; }
+  th { background: #f8faff; padding: 10px 12px; text-align: left; font-weight: 600; color: #4b5563; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1.5px solid #e0e6ef; white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid #f0f4fa; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8faff; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  .badge-ccf { background: #ede9fe; color: #6d28d9; }
+  .badge-fac { background: #dbeafe; color: #1d4ed8; }
+  .badge-credito { background: #fef3c7; color: #b45309; }
+  .badge-contado { background: #d1fae5; color: #065f46; }
+  .badge-pend { background: #fef9c3; color: #a16207; }
+  .badge-pagado { background: #dcfce7; color: #166534; }
+  .badge-vencido { background: #fee2e2; color: #991b1b; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .actions { display: flex; gap: 6px; }
+  .action-btn { padding: 4px 10px; border-radius: 5px; border: 1px solid; font-size: 11px; cursor: pointer; font-weight: 500; }
+  .action-btn.edit { border-color: #bfdbfe; color: #1d4ed8; background: #eff6ff; }
+  .action-btn.del { border-color: #fca5a5; color: #dc2626; background: #fff; }
+  .action-btn:hover { opacity: 0.8; }
+  .empty-state { text-align: center; padding: 40px; color: #9ca3af; font-size: 13px; }
+
+  /* Auto-link notice */
+  .autolink-notice { grid-column: 1/-1; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #1d4ed8; display: flex; align-items: center; gap: 8px; }
+  .autolink-notice strong { font-weight: 600; }
+  .condicion-credit { display: none; }
+
+  /* IVA highlight */
+  .iva-col { color: #7c3aed; font-weight: 600; }
+  .fovial-col { color: #d97706; font-weight: 600; }
+  .cotrans-col { color: #16a34a; font-weight: 600; }
+
+  /* Backup modal */
+  .bk-modal-bg { display:none; position:fixed; inset:0; background:rgba(15,20,40,0.5); z-index:200; align-items:center; justify-content:center; }
+  .bk-modal-bg.open { display:flex; }
+  .bk-modal { background:#fff; border-radius:14px; padding:28px; width:440px; max-width:94vw; box-shadow:0 20px 60px rgba(0,0,0,0.2); }
+  .bk-modal h2 { font-size:16px; font-weight:700; margin-bottom:6px; }
+  .bk-modal p { font-size:13px; color:#6b7a99; margin-bottom:20px; line-height:1.6; }
+  .bk-stat { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f0f4fa; font-size:13px; }
+  .bk-stat:last-child { border-bottom:none; }
+  .bk-stat span:last-child { font-weight:700; color:#1a1a2e; }
+  .bk-actions { display:flex; gap:10px; margin-top:20px; justify-content:flex-end; }
+  .bk-warn { background:#fef9c3; border:1px solid #fde047; border-radius:8px; padding:10px 14px; font-size:12px; color:#854d0e; margin-bottom:16px; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px); background: #1a1a2e; color: #fff; padding: 12px 22px; border-radius: 8px; font-size: 13px; font-weight: 500; opacity: 0; transition: opacity 0.25s, transform 0.25s; z-index: 999; pointer-events: none; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Origen badge */
+  .badge-origen { background: #e0f2fe; color: #0369a1; font-size: 10px; padding: 1px 6px; border-radius: 10px; font-weight: 600; }
+
+  /* Reportes */
+  .rpt-toolbar { background:#fff; border:1px solid #e0e6ef; border-radius:10px; padding:14px 18px; margin-bottom:4px; }
+  .rpt-section { margin-bottom:24px; }
+  .rpt-section-title { font-size:13px; font-weight:700; color:#2563eb; text-transform:uppercase; letter-spacing:0.6px; margin-bottom:10px; padding-bottom:6px; border-bottom:2px solid #dbeafe; }
+  .rpt-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin-bottom:20px; }
+  .rpt-kpi { background:#fff; border:1px solid #e0e6ef; border-radius:10px; padding:12px 16px; }
+  .rpt-kpi .lbl { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; color:#6b7a99; margin-bottom:3px; }
+  .rpt-kpi .val { font-size:18px; font-weight:700; }
+  .rpt-kpi.ing .val { color:#16a34a; }
+  .rpt-kpi.cos .val,.rpt-kpi.gas .val { color:#dc2626; }
+  .rpt-kpi.util .val { color:#2563eb; }
+  .rpt-kpi.iva .val { color:#7c3aed; }
+  .rpt-kpi.fov .val { color:#d97706; }
+  .rpt-kpi.cot .val { color:#16a34a; }
+  .rpt-empty { text-align:center; padding:32px; color:#9ca3af; font-size:13px; background:#fff; border:1px solid #e0e6ef; border-radius:10px; }
+  .rpt-table-wrap { overflow-x:auto; border-radius:8px; border:1px solid #e0e6ef; background:#fff; margin-bottom:6px; }
+  .rpt-table-wrap table { width:100%; border-collapse:collapse; font-size:12px; min-width:700px; }
+  .rpt-table-wrap th { background:#f8faff; padding:8px 10px; text-align:left; font-weight:600; color:#4b5563; font-size:10px; text-transform:uppercase; letter-spacing:0.4px; border-bottom:1.5px solid #e0e6ef; white-space:nowrap; }
+  .rpt-table-wrap td { padding:7px 10px; border-bottom:1px solid #f0f4fa; vertical-align:middle; }
+  .rpt-table-wrap tr:last-child td { border-bottom:none; }
+  .rpt-table-wrap tfoot td { font-weight:700; background:#f8faff; border-top:2px solid #e0e6ef; }
+  .rpt-resultado-box { border-radius:10px; padding:18px 22px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  .rpt-resultado-box.positivo { background:#f0fdf4; border:1.5px solid #86efac; }
+  .rpt-resultado-box.negativo { background:#fef2f2; border:1.5px solid #fca5a5; }
+  .rpt-resultado-box .big { font-size:26px; font-weight:800; }
+  .rpt-resultado-box.positivo .big { color:#16a34a; }
+  .rpt-resultado-box.negativo .big { color:#dc2626; }
+  @media print {
+    .app-header,.tabs,.rpt-toolbar,.toolbar,.actions,.btn-primary,.btn-success,.btn-secondary { display:none !important; }
+    .tab-content { display:block !important; padding:0; }
+  }
+
+  /* Responsive */
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .form-grid.three { grid-template-columns: 1fr; }
+    .tabs { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PANTALLA DE ACCESO -->
+<div id="auth-gate" style="position:fixed;inset:0;background:#f4f6fa;z-index:500;display:flex;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:14px;padding:32px;width:380px;max-width:100%;box-shadow:0 20px 60px rgba(0,0,0,0.15);">
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:4px;color:#1a1a2e;">📊 Control Financiero</h2>
+    <p style="font-size:12px;color:#6b7a99;margin-bottom:20px;">Cada usuario tiene su propia información, separada de los demás.</p>
+    <div style="display:flex;gap:0;margin-bottom:18px;border-bottom:1.5px solid #e0e6ef;">
+      <button type="button" id="auth-tab-login" onclick="switchAuthTab('login')" style="flex:1;padding:8px;border:none;background:none;font-size:13px;font-weight:600;color:#2563eb;border-bottom:2px solid #2563eb;cursor:pointer;margin-bottom:-1.5px;">Iniciar sesión</button>
+      <button type="button" id="auth-tab-registro" onclick="switchAuthTab('registro')" style="flex:1;padding:8px;border:none;background:none;font-size:13px;font-weight:600;color:#6b7a99;border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1.5px;">Crear cuenta</button>
+    </div>
+    <div id="auth-msg" style="display:none;font-size:12px;padding:8px 12px;border-radius:6px;margin-bottom:12px;"></div>
+    <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:12px;">
+      <label style="font-size:11px;font-weight:600;color:#4b5563;text-transform:uppercase;letter-spacing:0.4px;">Correo electrónico</label>
+      <input type="email" id="auth-correo" placeholder="tucorreo@ejemplo.com" autocomplete="email" style="padding:9px 11px;border:1px solid #d1d9e8;border-radius:6px;font-size:13px;">
+    </div>
+    <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">
+      <label style="font-size:11px;font-weight:600;color:#4b5563;text-transform:uppercase;letter-spacing:0.4px;">Contraseña</label>
+      <input type="password" id="auth-clave" placeholder="mínimo 6 caracteres" autocomplete="current-password" style="padding:9px 11px;border:1px solid #d1d9e8;border-radius:6px;font-size:13px;">
+    </div>
+    <div id="auth-clave2-wrap" style="display:none;flex-direction:column;gap:5px;margin-bottom:8px;">
+      <label style="font-size:11px;font-weight:600;color:#4b5563;text-transform:uppercase;letter-spacing:0.4px;">Confirmar contraseña</label>
+      <input type="password" id="auth-clave2" autocomplete="new-password" style="padding:9px 11px;border:1px solid #d1d9e8;border-radius:6px;font-size:13px;">
+    </div>
+    <div id="auth-reset-wrap" style="display:none;margin-bottom:6px;">
+      <button type="button" onclick="resetPassword()" style="background:none;border:none;color:#2563eb;font-size:12px;cursor:pointer;padding:0;text-decoration:underline;">¿Olvidaste tu contraseña? Recibir enlace por correo</button>
+    </div>
+    <button type="button" id="auth-submit-btn" onclick="submitAuth()" style="width:100%;padding:10px;border-radius:6px;border:none;background:#2563eb;color:#fff;font-size:13px;font-weight:600;cursor:pointer;margin-top:8px;">Entrar</button>
+    <p style="font-size:10.5px;color:#9ca3af;margin-top:14px;line-height:1.5;">🔒 Autenticación segura con Firebase Auth. Tus datos son privados y están cifrados.</p>
+  </div>
+</div>
+
+<div id="app-root" style="display:none;">
+<div class="app-header">
+  <h1>📊 Control Financiero</h1>
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <span id="usuario-actual" style="font-size:12px;color:#cbd5f5;"></span>
+    <span id="fecha-hoy"></span>
+    <button onclick="exportarRespaldo()" style="padding:6px 13px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);border-radius:6px;color:#fff;font-size:12px;font-weight:500;cursor:pointer;">⬇ Respaldo</button>
+    <button onclick="document.getElementById('input-import').click()" style="padding:6px 13px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);border-radius:6px;color:#fff;font-size:12px;font-weight:500;cursor:pointer;">⬆ Cargar JSON</button>
+    <input type="file" id="input-import" accept=".json,application/json" style="display:none" onchange="importarRespaldo(event)">
+    <button onclick="cerrarSesion()" style="padding:6px 13px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);border-radius:6px;color:#fff;font-size:12px;font-weight:500;cursor:pointer;">Cerrar sesión</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('ingresos')">Ingresos</button>
+  <button class="tab-btn" onclick="switchTab('costos')">Costos</button>
+  <button class="tab-btn" onclick="switchTab('gastos')">Gastos</button>
+  <button class="tab-btn" onclick="switchTab('cobrar')">Cuentas x Cobrar</button>
+  <button class="tab-btn" onclick="switchTab('pagar')">Cuentas x Pagar</button>
+  <button class="tab-btn" onclick="switchTab('resumen')">Resumen</button>
+  <button class="tab-btn" onclick="switchTab('reportes')">📋 Reportes</button>
+</div>
+
+<!-- INGRESOS -->
+<div id="tab-ingresos" class="tab-content active">
+  <div class="summary-grid">
+    <div class="sum-card green"><div class="label">Total Neto</div><div class="value" id="ing-neto">$0.00</div></div>
+    <div class="sum-card purple"><div class="label">IVA Cobrado</div><div class="value" id="ing-iva">$0.00</div></div>
+    <div class="sum-card blue"><div class="label">Total Bruto</div><div class="value" id="ing-total">$0.00</div></div>
+    <div class="sum-card amber"><div class="label">Registros</div><div class="value" id="ing-count">0</div></div>
+  </div>
+  <div class="toolbar">
+    <button class="btn-primary" onclick="openModal('ingresos')">+ Nuevo Ingreso</button>
+    <input type="text" id="search-ingresos" placeholder="Buscar..." oninput="renderTable('ingresos')">
+    <select onchange="renderTable('ingresos')" id="filter-ingresos">
+      <option value="">Todos los tipos</option>
+      <option value="Factura">Factura</option>
+      <option value="Crédito Fiscal">Crédito Fiscal</option>
+    </select>
+    <button class="btn-success" onclick="exportCSV('ingresos')">↓ Exportar CSV</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th>Fecha</th><th>N° Doc.</th><th>Tipo Doc.</th><th>Condición</th><th>Proveedor/Cliente</th><th>Concepto</th>
+      <th class="num">Neto</th><th class="num iva-col">IVA 13%</th><th class="num">Total</th><th>Acciones</th>
+    </tr></thead>
+    <tbody id="tbody-ingresos"></tbody>
+  </table></div>
+</div>
+
+<!-- COSTOS -->
+<div id="tab-costos" class="tab-content">
+  <div class="summary-grid">
+    <div class="sum-card red"><div class="label">Total Neto</div><div class="value" id="cos-neto">$0.00</div></div>
+    <div class="sum-card purple"><div class="label">IVA Crédito</div><div class="value" id="cos-iva">$0.00</div></div>
+    <div class="sum-card amber"><div class="label">FOVIAL</div><div class="value" id="cos-fovial">$0.00</div></div>
+    <div class="sum-card green"><div class="label">COTRANS</div><div class="value" id="cos-cotrans">$0.00</div></div>
+    <div class="sum-card blue"><div class="label">Total Bruto</div><div class="value" id="cos-total">$0.00</div></div>
+  </div>
+  <div class="toolbar">
+    <button class="btn-primary" onclick="openModal('costos')">+ Nuevo Costo</button>
+    <input type="text" id="search-costos" placeholder="Buscar..." oninput="renderTable('costos')">
+    <button class="btn-success" onclick="exportCSV('costos')">↓ Exportar CSV</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th>Fecha</th><th>N° Doc.</th><th>Tipo Doc.</th><th>Condición</th><th>Proveedor</th><th>Concepto</th>
+      <th class="num">Neto</th><th class="num iva-col">IVA 13%</th><th class="num fovial-col">FOVIAL</th><th class="num cotrans-col">COTRANS</th><th class="num">Total</th><th>Acciones</th>
+    </tr></thead>
+    <tbody id="tbody-costos"></tbody>
+  </table></div>
+</div>
+
+<!-- GASTOS -->
+<div id="tab-gastos" class="tab-content">
+  <div class="summary-grid">
+    <div class="sum-card red"><div class="label">Total Neto</div><div class="value" id="gas-neto">$0.00</div></div>
+    <div class="sum-card purple"><div class="label">IVA Crédito</div><div class="value" id="gas-iva">$0.00</div></div>
+    <div class="sum-card amber"><div class="label">FOVIAL</div><div class="value" id="gas-fovial">$0.00</div></div>
+    <div class="sum-card green"><div class="label">COTRANS</div><div class="value" id="gas-cotrans">$0.00</div></div>
+    <div class="sum-card blue"><div class="label">Total Bruto</div><div class="value" id="gas-total">$0.00</div></div>
+  </div>
+  <div class="toolbar">
+    <button class="btn-primary" onclick="openModal('gastos')">+ Nuevo Gasto</button>
+    <input type="text" id="search-gastos" placeholder="Buscar..." oninput="renderTable('gastos')">
+    <button class="btn-success" onclick="exportCSV('gastos')">↓ Exportar CSV</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th>Fecha</th><th>N° Doc.</th><th>Tipo Doc.</th><th>Condición</th><th>Proveedor</th><th>Concepto</th>
+      <th class="num">Neto</th><th class="num iva-col">IVA 13%</th><th class="num fovial-col">FOVIAL</th><th class="num cotrans-col">COTRANS</th><th class="num">Total</th><th>Acciones</th>
+    </tr></thead>
+    <tbody id="tbody-gastos"></tbody>
+  </table></div>
+</div>
+
+<!-- CUENTAS POR COBRAR -->
+<div id="tab-cobrar" class="tab-content">
+  <div class="summary-grid">
+    <div class="sum-card blue"><div class="label">Por Cobrar</div><div class="value" id="cob-pend">$0.00</div></div>
+    <div class="sum-card green"><div class="label">Cobrado</div><div class="value" id="cob-pag">$0.00</div></div>
+    <div class="sum-card red"><div class="label">Vencido</div><div class="value" id="cob-venc">$0.00</div></div>
+    <div class="sum-card amber"><div class="label">Total</div><div class="value" id="cob-total">$0.00</div></div>
+  </div>
+  <div class="toolbar">
+    <button class="btn-primary" onclick="openModal('cobrar')">+ Nueva Cuenta</button>
+    <input type="text" id="search-cobrar" placeholder="Buscar cliente..." oninput="renderTable('cobrar')">
+    <button class="btn-success" onclick="exportCSV('cobrar')">↓ Exportar CSV</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th>Fecha Emisión</th><th>Fecha Vence</th><th>N° Doc.</th><th>Tipo Doc.</th><th>Cliente</th><th>Concepto</th>
+      <th class="num">Neto</th><th class="num iva-col">IVA 13%</th><th class="num">Total</th><th>Estado</th><th>Acciones</th>
+    </tr></thead>
+    <tbody id="tbody-cobrar"></tbody>
+  </table></div>
+</div>
+
+<!-- CUENTAS POR PAGAR -->
+<div id="tab-pagar" class="tab-content">
+  <div class="summary-grid">
+    <div class="sum-card red"><div class="label">Por Pagar</div><div class="value" id="pag-pend">$0.00</div></div>
+    <div class="sum-card green"><div class="label">Pagado</div><div class="value" id="pag-pag">$0.00</div></div>
+    <div class="sum-card amber"><div class="label">Vencido</div><div class="value" id="pag-venc">$0.00</div></div>
+    <div class="sum-card blue"><div class="label">Total</div><div class="value" id="pag-total">$0.00</div></div>
+  </div>
+  <div class="toolbar">
+    <button class="btn-primary" onclick="openModal('pagar')">+ Nueva Cuenta</button>
+    <input type="text" id="search-pagar" placeholder="Buscar proveedor..." oninput="renderTable('pagar')">
+    <button class="btn-success" onclick="exportCSV('pagar')">↓ Exportar CSV</button>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th>Fecha Emisión</th><th>Fecha Vence</th><th>N° Doc.</th><th>Tipo Doc.</th><th>Proveedor</th><th>Concepto</th>
+      <th class="num">Neto</th><th class="num iva-col">IVA 13%</th><th class="num fovial-col">FOVIAL</th><th class="num cotrans-col">COTRANS</th><th class="num">Total</th><th>Estado</th><th>Acciones</th>
+    </tr></thead>
+    <tbody id="tbody-pagar"></tbody>
+  </table></div>
+</div>
+
+<!-- RESUMEN -->
+<div id="tab-resumen" class="tab-content">
+  <div class="summary-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+    <div class="sum-card green"><div class="label">Total Ingresos Neto</div><div class="value" id="res-ing">$0.00</div></div>
+    <div class="sum-card red"><div class="label">Total Costos Neto</div><div class="value" id="res-cos">$0.00</div></div>
+    <div class="sum-card red"><div class="label">Total Gastos Neto</div><div class="value" id="res-gas">$0.00</div></div>
+    <div class="sum-card blue"><div class="label">Utilidad Bruta</div><div class="value" id="res-util-bruta">$0.00</div></div>
+    <div class="sum-card blue"><div class="label">Resultado Neto</div><div class="value" id="res-resultado">$0.00</div></div>
+  </div>
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top:8px;">
+    <div class="sum-card" style="padding: 18px;">
+      <div class="label" style="margin-bottom: 10px;">IVA Débito vs Crédito</div>
+      <div style="display:flex; justify-content: space-between; margin-bottom: 6px;"><span style="color:#6b7a99;">IVA Cobrado (Débito)</span><span class="iva-col" id="res-iva-deb">$0.00</span></div>
+      <div style="display:flex; justify-content: space-between; margin-bottom: 6px;"><span style="color:#6b7a99;">IVA Pagado (Crédito)</span><span class="iva-col" id="res-iva-cred">$0.00</span></div>
+      <div style="border-top: 1px solid #e0e6ef; margin: 8px 0;"></div>
+      <div style="display:flex; justify-content: space-between; font-weight: 700;"><span>IVA a Pagar / Favor</span><span id="res-iva-neto" style="color:#1a1a2e;">$0.00</span></div>
+    </div>
+    <div class="sum-card" style="padding: 18px;">
+      <div class="label" style="margin-bottom: 10px;">Cuentas Pendientes</div>
+      <div style="display:flex; justify-content: space-between; margin-bottom: 6px;"><span style="color:#6b7a99;">Por Cobrar</span><span style="color:#2563eb;font-weight:600;" id="res-cob-pend">$0.00</span></div>
+      <div style="display:flex; justify-content: space-between; margin-bottom: 6px;"><span style="color:#6b7a99;">Por Pagar</span><span style="color:#dc2626;font-weight:600;" id="res-pag-pend">$0.00</span></div>
+      <div style="display:flex; justify-content: space-between; margin-bottom: 6px;"><span style="color:#6b7a99;">FOVIAL Total</span><span class="fovial-col" id="res-fovial">$0.00</span></div>
+      <div style="display:flex; justify-content: space-between;"><span style="color:#6b7a99;">COTRANS Total</span><span class="cotrans-col" id="res-cotrans">$0.00</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- REPORTES -->
+<div id="tab-reportes" class="tab-content">
+  <div class="rpt-toolbar">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <label style="font-size:13px;font-weight:600;color:#4b5563;">Período:</label>
+      <select id="rpt-mes" onchange="renderReporte()" style="padding:8px 12px;border:1px solid #d1d9e8;border-radius:6px;font-size:13px;background:#fff;">
+        <option value="01">Enero</option><option value="02">Febrero</option><option value="03">Marzo</option>
+        <option value="04">Abril</option><option value="05">Mayo</option><option value="06">Junio</option>
+        <option value="07">Julio</option><option value="08">Agosto</option><option value="09">Septiembre</option>
+        <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+      </select>
+      <select id="rpt-anio" onchange="renderReporte()" style="padding:8px 12px;border:1px solid #d1d9e8;border-radius:6px;font-size:13px;background:#fff;"></select>
+      <button class="btn-success" onclick="exportReporteCSV()">↓ Exportar Reporte CSV</button>
+      <button class="btn-secondary" onclick="printReporte()" style="border-color:#d1d9e8;">🖨️ Imprimir</button>
+    </div>
+  </div>
+
+  <div id="rpt-body" style="margin-top:20px;"></div>
+</div>
+
+<!-- MODAL RESTAURAR -->
+<div class="bk-modal-bg" id="bk-modal-bg">
+  <div class="bk-modal">
+    <h2 id="bk-title">Restaurar respaldo</h2>
+    <p id="bk-desc"></p>
+    <div id="bk-stats"></div>
+    <div class="bk-warn">⚠️ Esta acción <strong>reemplazará todos los datos actuales</strong>. Se recomienda hacer un respaldo antes de continuar.</div>
+    <div class="bk-actions">
+      <button class="btn-secondary" onclick="cerrarModalRestaurar()">Cancelar</button>
+      <button class="btn-primary" id="bk-confirm-btn">Restaurar datos</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CAMBIAR CONTRASEÑA -->
+<div class="bk-modal-bg" id="perfil-modal-bg">
+  <div class="bk-modal">
+    <h2>Cambiar contraseña</h2>
+    <p>Se enviará un correo a tu dirección registrada con un enlace para restablecer tu contraseña.</p>
+    <div id="perfil-msg" style="display:none;font-size:12px;padding:8px 12px;border-radius:6px;margin-bottom:12px;"></div>
+    <div class="bk-actions">
+      <button class="btn-secondary" onclick="document.getElementById('perfil-modal-bg').classList.remove('open')">Cancelar</button>
+      <button class="btn-primary" onclick="enviarResetDesdeApp()">Enviar enlace</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="closeModalBg(event)">
+<div class="modal">
+  <h2 id="modal-title">Nuevo Registro</h2>
+  <div id="modal-body"></div>
+  <div class="modal-footer">
+    <button class="btn-secondary" onclick="closeModal()">Cancelar</button>
+    <button class="btn-primary" onclick="saveRecord()">Guardar</button>
+  </div>
+</div>
+</div>
+</div><!-- /app-root -->
+
+<script type="module">
+// ===== FIREBASE CONFIG =====
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+         signOut, onAuthStateChanged, sendPasswordResetEmail }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc }
+  from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC5-K2x79eXVFrAv4Gi5kXnURuF-A7broc",
+  authDomain: "control-financiero-e4c99.firebaseapp.com",
+  databaseURL: "https://control-financiero-e4c99-default-rtdb.firebaseio.com",
+  projectId: "control-financiero-e4c99",
+  storageBucket: "control-financiero-e4c99.firebasestorage.app",
+  messagingSenderId: "400183278635",
+  appId: "1:400183278635:web:732770f8477c45f7f5be6e",
+  measurementId: "G-1KTV3S9RFQ"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// ===== ESTADO GLOBAL =====
+let data = { ingresos: [], costos: [], gastos: [], cobrar: [], pagar: [] };
+let currentTab = 'ingresos';
+let editingId = null;
+let pendingImportData = null;
+let currentUser = null; // objeto Firebase User
+
+const today = () => new Date().toISOString().split('T')[0];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+// ===== FIRESTORE: cargar y guardar datos =====
+async function loadData() {
+  if (!currentUser) return;
+  mostrarCargando(true);
+  try {
+    const snap = await getDoc(doc(db, 'datos', currentUser.uid));
+    const raw = snap.exists() ? snap.data() : {};
+    data = {
+      ingresos: raw.ingresos || [],
+      costos:   raw.costos   || [],
+      gastos:   raw.gastos   || [],
+      cobrar:   raw.cobrar   || [],
+      pagar:    raw.pagar    || []
+    };
+  } catch (e) {
+    data = { ingresos: [], costos: [], gastos: [], cobrar: [], pagar: [] };
+    showToast('⚠️ No se pudieron cargar los datos. Intenta recargar.');
+  }
+  mostrarCargando(false);
+  ['ingresos','costos','gastos','cobrar','pagar'].forEach(renderTable);
+}
+
+async function save() {
+  if (!currentUser) return;
+  try {
+    await setDoc(doc(db, 'datos', currentUser.uid), data);
+  } catch (e) {
+    showToast('⚠️ No se pudo guardar. Verifica tu conexión.');
+  }
+}
+
+function mostrarCargando(on) {
+  const el = document.getElementById('fecha-hoy');
+  if (!el) return;
+  if (on) { el.dataset.orig = el.textContent; el.textContent = 'Cargando datos...'; }
+  else if (el.dataset.orig) { el.textContent = el.dataset.orig; }
+}
+
+// ===== FIREBASE AUTH =====
+let authMode = 'login';
+
+// Observador de sesión: si ya hay sesión activa, entra directo
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    currentUser = user;
+    document.getElementById('auth-gate').style.display = 'none';
+    document.getElementById('app-root').style.display = 'block';
+    document.getElementById('usuario-actual').textContent = '👤 ' + user.email;
+    await loadData();
+  } else {
+    currentUser = null;
+    document.getElementById('app-root').style.display = 'none';
+    document.getElementById('auth-gate').style.display = 'flex';
+  }
+});
+
+function switchAuthTab(mode) {
+  authMode = mode;
+  const tabLogin = document.getElementById('auth-tab-login');
+  const tabReg   = document.getElementById('auth-tab-registro');
+  tabLogin.style.color = mode==='login' ? '#2563eb' : '#6b7a99';
+  tabLogin.style.borderBottomColor = mode==='login' ? '#2563eb' : 'transparent';
+  tabReg.style.color = mode==='registro' ? '#2563eb' : '#6b7a99';
+  tabReg.style.borderBottomColor = mode==='registro' ? '#2563eb' : 'transparent';
+  document.getElementById('auth-clave2-wrap').style.display = mode==='registro' ? 'flex' : 'none';
+  document.getElementById('auth-reset-wrap').style.display  = mode==='login'    ? 'block' : 'none';
+  document.getElementById('auth-submit-btn').textContent = mode==='registro' ? 'Crear cuenta' : 'Entrar';
+  ocultarAuthMsg();
+}
+
+function mostrarAuthMsg(msg, tipo) {
+  const el = document.getElementById('auth-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+  el.style.background = tipo==='error' ? '#fef2f2' : '#f0fdf4';
+  el.style.color      = tipo==='error' ? '#991b1b' : '#166534';
+  el.style.border = '1px solid ' + (tipo==='error' ? '#fca5a5' : '#86efac');
+}
+function ocultarAuthMsg() { document.getElementById('auth-msg').style.display = 'none'; }
+
+// Traduce errores de Firebase Auth al español
+function traducirError(code) {
+  const map = {
+    'auth/email-already-in-use': 'Ese correo ya tiene una cuenta. Inicia sesión.',
+    'auth/invalid-email': 'El correo no tiene un formato válido.',
+    'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+    'auth/user-not-found': 'No existe una cuenta con ese correo.',
+    'auth/wrong-password': 'Contraseña incorrecta.',
+    'auth/invalid-credential': 'Correo o contraseña incorrectos.',
+    'auth/too-many-requests': 'Demasiados intentos. Espera un momento e intenta de nuevo.',
+    'auth/network-request-failed': 'Error de conexión. Verifica tu internet.',
+  };
+  return map[code] || 'Ocurrió un error. Intenta de nuevo.';
+}
+
+async function submitAuth() {
+  const correo = (document.getElementById('auth-correo').value||'').trim();
+  const clave  = document.getElementById('auth-clave').value||'';
+  ocultarAuthMsg();
+
+  if (!correo) { mostrarAuthMsg('Ingresa tu correo electrónico.', 'error'); return; }
+  if (clave.length < 6) { mostrarAuthMsg('La contraseña debe tener al menos 6 caracteres.', 'error'); return; }
+
+  if (authMode === 'registro') {
+    const clave2 = document.getElementById('auth-clave2').value||'';
+    if (clave !== clave2) { mostrarAuthMsg('Las contraseñas no coinciden.', 'error'); return; }
+  }
+
+  const btn = document.getElementById('auth-submit-btn');
+  btn.disabled = true; btn.textContent = 'Un momento...';
+
+  try {
+    if (authMode === 'registro') {
+      await createUserWithEmailAndPassword(auth, correo, clave);
+      // onAuthStateChanged se encarga de entrar
+    } else {
+      await signInWithEmailAndPassword(auth, correo, clave);
+    }
+  } catch (e) {
+    mostrarAuthMsg(traducirError(e.code), 'error');
+    btn.disabled = false;
+    btn.textContent = authMode==='registro' ? 'Crear cuenta' : 'Entrar';
+  }
+}
+
+async function resetPassword() {
+  const correo = (document.getElementById('auth-correo').value||'').trim();
+  if (!correo) { mostrarAuthMsg('Escribe tu correo primero.', 'error'); return; }
+  try {
+    await sendPasswordResetEmail(auth, correo);
+    mostrarAuthMsg('✅ Enlace enviado. Revisa tu bandeja de entrada.', 'ok');
+  } catch(e) {
+    mostrarAuthMsg(traducirError(e.code), 'error');
+  }
+}
+
+async function enviarResetDesdeApp() {
+  if (!currentUser) return;
+  try {
+    await sendPasswordResetEmail(auth, currentUser.email);
+    document.getElementById('perfil-modal-bg').classList.remove('open');
+    showToast('✅ Enlace de restablecimiento enviado a ' + currentUser.email);
+  } catch(e) {
+    const el = document.getElementById('perfil-msg');
+    el.textContent = traducirError(e.code);
+    el.style.display = 'block';
+    el.style.background = '#fef2f2'; el.style.color = '#991b1b';
+    el.style.border = '1px solid #fca5a5';
+  }
+}
+
+async function cerrarSesion() {
+  if (!confirm('¿Cerrar sesión?')) return;
+  data = { ingresos: [], costos: [], gastos: [], cobrar: [], pagar: [] };
+  await signOut(auth);
+  // onAuthStateChanged limpia la UI automáticamente
+}
+
+// Exponer funciones necesarias al HTML (onclick inline)
+window.switchAuthTab = switchAuthTab;
+window.submitAuth    = submitAuth;
+window.resetPassword = resetPassword;
+window.cerrarSesion  = cerrarSesion;
+window.enviarResetDesdeApp = enviarResetDesdeApp;
+window.abrirPerfil = () => document.getElementById('perfil-modal-bg').classList.add('open');
+
+// ===== DATE =====
+document.getElementById('fecha-hoy').textContent = new Date().toLocaleDateString('es-SV', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+// ===== TAB SWITCH =====
+function switchTab(tab) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  event.target.classList.add('active');
+  currentTab = tab;
+  if (tab === 'reportes') { initReporteFiltros(); renderReporte(); }
+  else if (tab === 'resumen') renderResumen();
+  else renderTable(tab);
+}
+
+// ===== FORMAT =====
+const fmt = v => '$' + (parseFloat(v)||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const n = v => parseFloat(v)||0;
+
+// ===== MODAL =====
+function openModal(section, id=null) {
+  currentTab = section;
+  editingId = id;
+  const rec = id ? data[section].find(r=>r.id===id) : null;
+  const v = k => rec ? (rec[k]||'') : '';
+  const needFuel = ['costos','gastos','pagar'].includes(section);
+  const isCuenta = ['cobrar','pagar'].includes(section);
+  const labelParte = section==='ingresos' ? 'cliente' : 'proveedor';
+
+  document.getElementById('modal-title').textContent = (id ? 'Editar' : 'Nuevo') +
+    ({ingresos:'Ingreso',costos:'Costo',gastos:'Gasto',cobrar:'Cuenta por Cobrar',pagar:'Cuenta por Pagar'}[section]);
+
+  let html = `<div class="form-grid${needFuel?' three':''}">`;
+
+  // Row 1: documento info
+  html += `
+    <div class="form-group"><label>Fecha Emisión</label><input type="date" id="f-fecha" value="${v('fecha')||today()}"></div>
+    <div class="form-group"><label>N° Documento</label><input type="text" id="f-ndoc" placeholder="001-001-00000001" value="${v('ndoc')}"></div>
+  `;
+  if (isCuenta) html += `<div class="form-group"><label>Fecha Vencimiento</label><input type="date" id="f-fvence" value="${v('fvence')||today()}"></div>`;
+
+  html += `
+    <div class="form-group"><label>Tipo Documento</label>
+      <select id="f-tipo">
+        <option value="Factura"${v('tipo')==='Factura'?' selected':''}>Factura</option>
+        <option value="Crédito Fiscal"${v('tipo')==='Crédito Fiscal'?' selected':''}>Crédito Fiscal</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Condición de Pago</label>
+      <select id="f-condicion" onchange="toggleCredito()">
+        <option value="Contado"${v('condicion')==='Contado'?' selected':''}>Contado</option>
+        <option value="Crédito"${v('condicion')==='Crédito'?' selected':''}>Crédito</option>
+      </select>
+    </div>
+    ${!isCuenta ? `<div class="form-group condicion-credit" id="grp-fvence"><label>Fecha Vencimiento</label><input type="date" id="f-fvence" value="${v('fvence')||today()}"></div>` : ''}
+    <div class="autolink-notice condicion-credit" id="grp-notice">
+      <span>📌</span>
+      <span><strong>Registro automático:</strong> Al guardar, este registro se enviará automáticamente a <strong id="notice-destino"></strong> con estado <em>Pendiente</em>.</span>
+    </div>
+  `;
+  if (isCuenta) {
+    html += `
+    <div class="form-group"><label>Estado</label>
+      <select id="f-estado">
+        <option value="Pendiente"${v('estado')==='Pendiente'?' selected':''}>Pendiente</option>
+        <option value="Pagado"${v('estado')==='Pagado'?' selected':''}>Pagado</option>
+        <option value="Vencido"${v('estado')==='Vencido'?' selected':''}>Vencido</option>
+      </select>
+    </div>`;
+  }
+
+  html += `
+    <div class="form-group full"><label>${labelParte.charAt(0).toUpperCase()+labelParte.slice(1)} / Nombre</label>
+      <input type="text" id="f-nombre" placeholder="Nombre" value="${v('nombre')}">
+    </div>
+    <div class="form-group full"><label>Concepto / Descripción</label>
+      <input type="text" id="f-concepto" placeholder="Descripción del bien o servicio" value="${v('concepto')}">
+    </div>
+    <div class="form-section-label">Valores</div>
+    <div class="form-group"><label>Valor Neto ($)</label><input type="number" id="f-neto" step="0.01" placeholder="0.00" value="${v('neto')}" oninput="calcModal()"></div>
+    <div class="form-group"><label>IVA 13% ($)</label><input type="number" id="f-iva" step="0.01" placeholder="0.00" value="${v('iva')}" readonly></div>
+  `;
+
+  if (needFuel) {
+    html += `
+    <div class="form-group"><label>¿Combustible?</label>
+      <select id="f-escombustible" onchange="calcModal()">
+        <option value="0"${!v('escombustible')?' selected':''}>No</option>
+        <option value="1"${v('escombustible')==='1'?' selected':''}>Sí</option>
+      </select>
+    </div>
+    <div class="form-group"><label>FOVIAL ($)</label><input type="number" id="f-fovial" step="0.01" placeholder="0.00" value="${v('fovial')}" readonly></div>
+    <div class="form-group"><label>COTRANS ($)</label><input type="number" id="f-cotrans" step="0.01" placeholder="0.00" value="${v('cotrans')}" readonly></div>
+    `;
+  }
+
+  html += `<div class="form-group"><label>Total ($)</label><input type="number" id="f-total" step="0.01" placeholder="0.00" value="${v('total')}" readonly></div>`;
+
+  if (needFuel) html += `<div class="form-group full" style="font-size:11px;color:#6b7a99;">* Si es combustible, se calculan automáticamente FOVIAL ($0.20/gal estimado sobre neto) y COTRANS ($0.06/gal). El total incluye Neto + IVA + FOVIAL + COTRANS.</div>`;
+
+  html += '</div>';
+  document.getElementById('modal-body').innerHTML = html;
+  document.getElementById('modal-bg').classList.add('open');
+  calcModal();
+  toggleCredito();
+}
+
+function toggleCredito() {
+  const esCred = document.getElementById('f-condicion')?.value === 'Crédito';
+  document.querySelectorAll('.condicion-credit').forEach(el => el.style.display = esCred ? (el.classList.contains('autolink-notice') ? 'flex' : 'flex') : 'none');
+  const notice = document.getElementById('notice-destino');
+  if (notice) {
+    const destino = currentTab === 'ingresos' ? 'Cuentas por Cobrar' : 'Cuentas por Pagar';
+    notice.textContent = destino;
+  }
+}
+
+function calcModal() {
+  const neto = n(document.getElementById('f-neto')?.value);
+  const iva = neto * 0.13;
+  if (document.getElementById('f-iva')) document.getElementById('f-iva').value = iva.toFixed(2);
+  const esComb = document.getElementById('f-escombustible')?.value === '1';
+  let fovial = 0, cotrans = 0;
+  if (esComb) {
+    fovial = parseFloat((neto * 0.04).toFixed(2));
+    cotrans = parseFloat((neto * 0.012).toFixed(2));
+    if (document.getElementById('f-fovial')) document.getElementById('f-fovial').value = fovial.toFixed(2);
+    if (document.getElementById('f-cotrans')) document.getElementById('f-cotrans').value = cotrans.toFixed(2);
+  } else {
+    if (document.getElementById('f-fovial')) document.getElementById('f-fovial').value = '0.00';
+    if (document.getElementById('f-cotrans')) document.getElementById('f-cotrans').value = '0.00';
+  }
+  const total = neto + iva + fovial + cotrans;
+  if (document.getElementById('f-total')) document.getElementById('f-total').value = total.toFixed(2);
+}
+
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); editingId = null; }
+function closeModalBg(e) { if (e.target.id==='modal-bg') closeModal(); }
+
+function saveRecord() {
+  const g = id => document.getElementById(id);
+  const val = id => g(id)?.value || '';
+  const rec = {
+    id: editingId || uid(),
+    fecha: val('f-fecha'),
+    ndoc: val('f-ndoc'),
+    tipo: val('f-tipo'),
+    condicion: val('f-condicion'),
+    nombre: val('f-nombre'),
+    concepto: val('f-concepto'),
+    neto: parseFloat(val('f-neto'))||0,
+    iva: parseFloat(val('f-iva'))||0,
+    total: parseFloat(val('f-total'))||0,
+  };
+  if (g('f-fovial')) { rec.fovial = parseFloat(val('f-fovial'))||0; rec.cotrans = parseFloat(val('f-cotrans'))||0; rec.escombustible = val('f-escombustible'); }
+  rec.fvence = val('f-fvence') || '';
+  if (g('f-estado')) rec.estado = val('f-estado');
+
+  if (!rec.ndoc || !rec.nombre || !rec.neto) { alert('Completa al menos: N° Documento, Nombre y Valor Neto.'); return; }
+
+  const esNuevo = !editingId;
+
+  if (editingId) {
+    const idx = data[currentTab].findIndex(r=>r.id===editingId);
+    if (idx>=0) data[currentTab][idx] = rec;
+  } else {
+    data[currentTab].push(rec);
+  }
+
+  // Auto-link a cuentas por cobrar / pagar si es crédito y es registro nuevo en ingresos/costos/gastos
+  const esCredito = rec.condicion === 'Crédito';
+  const esModuloBase = ['ingresos','costos','gastos'].includes(currentTab);
+
+  if (esNuevo && esCredito && esModuloBase) {
+    const destino = currentTab === 'ingresos' ? 'cobrar' : 'pagar';
+    const cuentaRec = {
+      id: uid(),
+      origenId: rec.id,
+      origenModulo: currentTab,
+      fecha: rec.fecha,
+      fvence: rec.fvence || '',
+      ndoc: rec.ndoc,
+      tipo: rec.tipo,
+      condicion: rec.condicion,
+      nombre: rec.nombre,
+      concepto: rec.concepto,
+      neto: rec.neto,
+      iva: rec.iva,
+      fovial: rec.fovial || 0,
+      cotrans: rec.cotrans || 0,
+      escombustible: rec.escombustible || '0',
+      total: rec.total,
+      estado: 'Pendiente',
+    };
+    data[destino].push(cuentaRec);
+    const label = destino === 'cobrar' ? 'Cuentas por Cobrar' : 'Cuentas por Pagar';
+    save();
+    closeModal();
+    renderTable(currentTab);
+    // Mostrar toast de confirmación
+    showToast(`✅ Registrado y enviado automáticamente a ${label}`);
+    return;
+  }
+
+  save();
+  closeModal();
+  renderTable(currentTab);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+function deleteRecord(section, id) {
+  if (!confirm('¿Eliminar este registro?')) return;
+  data[section] = data[section].filter(r=>r.id!==id);
+  save();
+  renderTable(section);
+}
+
+// ===== RENDER =====
+function renderTable(section) {
+  const search = (document.getElementById('search-'+section)?.value||'').toLowerCase();
+  const filterTipo = document.getElementById('filter-'+section)?.value||'';
+  let rows = data[section].filter(r => {
+    const text = [r.fecha,r.ndoc,r.tipo,r.nombre,r.concepto].join(' ').toLowerCase();
+    return text.includes(search) && (!filterTipo || r.tipo===filterTipo);
+  });
+
+  const tbody = document.getElementById('tbody-'+section);
+  if (!rows.length) { tbody.innerHTML = `<tr><td colspan="20" class="empty-state">Sin registros. Agrega uno con el botón de arriba.</td></tr>`; updateSummary(section, []); return; }
+
+  const isFuel = ['costos','gastos','pagar'].includes(section);
+  const isCuenta = ['cobrar','pagar'].includes(section);
+
+  tbody.innerHTML = rows.sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(r => {
+    const tipoBadge = r.tipo==='Crédito Fiscal' ? `<span class="badge badge-ccf">CCF</span>` : `<span class="badge badge-fac">FAC</span>`;
+    const condBadge = r.condicion==='Crédito' ? `<span class="badge badge-credito">Crédito</span>` : `<span class="badge badge-contado">Contado</span>`;
+    let estadoBadge = '';
+    if (isCuenta) {
+      const sc = r.estado==='Pagado'?'pagado':r.estado==='Vencido'?'vencido':'pend';
+      estadoBadge = `<td><span class="badge badge-${sc}">${r.estado}</span></td>`;
+    }
+    const fuelCols = isFuel ? `<td class="num fovial-col">${fmt(r.fovial)}</td><td class="num cotrans-col">${fmt(r.cotrans)}</td>` : '';
+    const venceTd = isCuenta ? `<td>${r.fvence||'-'}</td>` : '';
+    return `<tr>
+      <td>${r.fecha}</td>${venceTd}
+      <td>${r.ndoc}</td><td>${tipoBadge}</td><td>${condBadge}</td><td>${r.nombre}</td><td>${r.concepto}</td>
+      <td class="num">${fmt(r.neto)}</td><td class="num iva-col">${fmt(r.iva)}</td>
+      ${fuelCols}
+      <td class="num"><strong>${fmt(r.total)}</strong></td>
+      ${estadoBadge}
+      <td><div class="actions">
+        ${r.origenModulo ? `<span class="badge-origen" title="Generado desde ${r.origenModulo}">↗ Auto</span>` : ''}
+        <button class="action-btn edit" onclick="openModal('${section}','${r.id}')">✏️ Editar</button>
+        <button class="action-btn del" onclick="deleteRecord('${section}','${r.id}')">🗑️</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+
+  updateSummary(section, rows);
+}
+
+function updateSummary(section, rows) {
+  const sum = (k) => rows.reduce((a,r)=>a+n(r[k]),0);
+  const neto = sum('neto'), iva = sum('iva'), total = sum('total');
+  const fovial = sum('fovial'), cotrans = sum('cotrans');
+
+  if (section==='ingresos') {
+    document.getElementById('ing-neto').textContent = fmt(neto);
+    document.getElementById('ing-iva').textContent = fmt(iva);
+    document.getElementById('ing-total').textContent = fmt(total);
+    document.getElementById('ing-count').textContent = rows.length;
+  } else if (section==='costos') {
+    document.getElementById('cos-neto').textContent = fmt(neto);
+    document.getElementById('cos-iva').textContent = fmt(iva);
+    document.getElementById('cos-fovial').textContent = fmt(fovial);
+    document.getElementById('cos-cotrans').textContent = fmt(cotrans);
+    document.getElementById('cos-total').textContent = fmt(total);
+  } else if (section==='gastos') {
+    document.getElementById('gas-neto').textContent = fmt(neto);
+    document.getElementById('gas-iva').textContent = fmt(iva);
+    document.getElementById('gas-fovial').textContent = fmt(fovial);
+    document.getElementById('gas-cotrans').textContent = fmt(cotrans);
+    document.getElementById('gas-total').textContent = fmt(total);
+  } else if (section==='cobrar') {
+    const pend = rows.filter(r=>r.estado==='Pendiente').reduce((a,r)=>a+n(r.total),0);
+    const pag = rows.filter(r=>r.estado==='Pagado').reduce((a,r)=>a+n(r.total),0);
+    const venc = rows.filter(r=>r.estado==='Vencido').reduce((a,r)=>a+n(r.total),0);
+    document.getElementById('cob-pend').textContent = fmt(pend);
+    document.getElementById('cob-pag').textContent = fmt(pag);
+    document.getElementById('cob-venc').textContent = fmt(venc);
+    document.getElementById('cob-total').textContent = fmt(total);
+  } else if (section==='pagar') {
+    const pend = rows.filter(r=>r.estado==='Pendiente').reduce((a,r)=>a+n(r.total),0);
+    const pag = rows.filter(r=>r.estado==='Pagado').reduce((a,r)=>a+n(r.total),0);
+    const venc = rows.filter(r=>r.estado==='Vencido').reduce((a,r)=>a+n(r.total),0);
+    document.getElementById('pag-pend').textContent = fmt(pend);
+    document.getElementById('pag-pag').textContent = fmt(pag);
+    document.getElementById('pag-venc').textContent = fmt(venc);
+    document.getElementById('pag-total').textContent = fmt(total);
+  }
+}
+
+function renderResumen() {
+  const sum = (sec, k) => data[sec].reduce((a,r)=>a+n(r[k]),0);
+  const ingNeto = sum('ingresos','neto'), cosNeto = sum('costos','neto'), gasNeto = sum('gastos','neto');
+  const ivaDebito = sum('ingresos','iva');
+  const ivaCredito = sum('costos','iva') + sum('gastos','iva');
+  const ivaNeto = ivaDebito - ivaCredito;
+  const cobPend = data['cobrar'].filter(r=>r.estado!=='Pagado').reduce((a,r)=>a+n(r.total),0);
+  const pagPend = data['pagar'].filter(r=>r.estado!=='Pagado').reduce((a,r)=>a+n(r.total),0);
+  const fovialTotal = sum('costos','fovial') + sum('gastos','fovial') + sum('pagar','fovial');
+  const cotransTotal = sum('costos','cotrans') + sum('gastos','cotrans') + sum('pagar','cotrans');
+  const utilBruta = ingNeto - cosNeto;
+  const resultado = ingNeto - cosNeto - gasNeto;
+
+  document.getElementById('res-ing').textContent = fmt(ingNeto);
+  document.getElementById('res-cos').textContent = fmt(cosNeto);
+  document.getElementById('res-gas').textContent = fmt(gasNeto);
+  document.getElementById('res-util-bruta').textContent = fmt(utilBruta);
+  document.getElementById('res-resultado').textContent = fmt(resultado);
+  document.getElementById('res-resultado').style.color = resultado>=0?'#16a34a':'#dc2626';
+  document.getElementById('res-iva-deb').textContent = fmt(ivaDebito);
+  document.getElementById('res-iva-cred').textContent = fmt(ivaCredito);
+  document.getElementById('res-iva-neto').textContent = fmt(ivaNeto);
+  document.getElementById('res-iva-neto').style.color = ivaNeto>=0?'#dc2626':'#16a34a';
+  document.getElementById('res-cob-pend').textContent = fmt(cobPend);
+  document.getElementById('res-pag-pend').textContent = fmt(pagPend);
+  document.getElementById('res-fovial').textContent = fmt(fovialTotal);
+  document.getElementById('res-cotrans').textContent = fmt(cotransTotal);
+}
+
+// ===== EXPORT CSV =====
+function exportCSV(section) {
+  const rows = data[section];
+  if (!rows.length) { alert('No hay datos para exportar.'); return; }
+  const headers = ['Fecha','N° Doc','Tipo','Condición','Nombre','Concepto','Neto','IVA','FOVIAL','COTRANS','Total','Estado','Fecha Vence'];
+  const csv = [headers.join(','), ...rows.map(r =>
+    [r.fecha, r.ndoc, r.tipo, r.condicion, `"${r.nombre}"`, `"${r.concepto}"`,
+     r.neto, r.iva, r.fovial||0, r.cotrans||0, r.total, r.estado||'', r.fvence||''].join(',')
+  )].join('\n');
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download = `${section}_${today()}.csv`; a.click();
+}
+
+// ===== RESPALDO / CARGA JSON =====
+function exportarRespaldo() {
+  const payload = {
+    app: 'control-financiero',
+    version: 1,
+    exportado: new Date().toISOString(),
+    data: data
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `respaldo_control_financiero_${today()}.json`;
+  a.click();
+  showToast('✅ Respaldo JSON descargado');
+}
+
+function importarRespaldo(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    let parsed;
+    try {
+      parsed = JSON.parse(e.target.result);
+    } catch (err) {
+      alert('No se pudo leer el archivo: no es un JSON válido.');
+      event.target.value = '';
+      return;
+    }
+    // Acepta tanto el formato { data: {...} } exportado por esta herramienta
+    // como un objeto plano { ingresos:[], costos:[], ... }
+    const nuevaData = (parsed && typeof parsed === 'object' && parsed.data) ? parsed.data : parsed;
+    const secciones = ['ingresos','costos','gastos','cobrar','pagar'];
+    const valido = nuevaData && secciones.every(s => Array.isArray(nuevaData[s]));
+    if (!valido) {
+      alert('El archivo JSON no tiene la estructura esperada (ingresos, costos, gastos, cobrar, pagar).');
+      event.target.value = '';
+      return;
+    }
+    pendingImportData = nuevaData;
+    mostrarModalRestaurar(nuevaData, parsed.exportado);
+    event.target.value = '';
+  };
+  reader.onerror = () => { alert('No se pudo leer el archivo.'); event.target.value = ''; };
+  reader.readAsText(file);
+}
+
+function mostrarModalRestaurar(nuevaData, fechaExport) {
+  document.getElementById('bk-title').textContent = 'Restaurar respaldo desde JSON';
+  document.getElementById('bk-desc').textContent = fechaExport
+    ? `Respaldo generado el ${new Date(fechaExport).toLocaleString('es-SV')}. Revisa los datos antes de confirmar.`
+    : 'Revisa los datos del archivo antes de confirmar la restauración.';
+  const secciones = [
+    ['Ingresos', nuevaData.ingresos.length],
+    ['Costos', nuevaData.costos.length],
+    ['Gastos', nuevaData.gastos.length],
+    ['Cuentas por Cobrar', nuevaData.cobrar.length],
+    ['Cuentas por Pagar', nuevaData.pagar.length],
+  ];
+  document.getElementById('bk-stats').innerHTML = secciones.map(([label,count]) =>
+    `<div class="bk-stat"><span>${label}</span><span>${count}</span></div>`
+  ).join('');
+  document.getElementById('bk-modal-bg').classList.add('open');
+}
+
+function cerrarModalRestaurar() {
+  document.getElementById('bk-modal-bg').classList.remove('open');
+  pendingImportData = null;
+}
+
+document.getElementById('bk-confirm-btn').addEventListener('click', () => {
+  if (!pendingImportData) return;
+  data = pendingImportData;
+  save();
+  ['ingresos','costos','gastos','cobrar','pagar'].forEach(renderTable);
+  if (currentTab === 'resumen') renderResumen();
+  if (currentTab === 'reportes') renderReporte();
+  document.getElementById('bk-modal-bg').classList.remove('open');
+  pendingImportData = null;
+  showToast('✅ Datos restaurados desde el archivo JSON');
+});
+
+// ===== REPORTES =====
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+function initReporteFiltros() {
+  const anioSel = document.getElementById('rpt-anio');
+  if (anioSel.options.length > 0) return;
+  const anioActual = new Date().getFullYear();
+  for (let y = anioActual; y >= anioActual - 5; y--) {
+    const o = document.createElement('option');
+    o.value = y; o.textContent = y;
+    anioSel.appendChild(o);
+  }
+  document.getElementById('rpt-mes').value = String(new Date().getMonth() + 1).padStart(2,'0');
+}
+
+function getMesFiltro() {
+  return { mes: document.getElementById('rpt-mes').value, anio: document.getElementById('rpt-anio').value };
+}
+
+function filtrarPorMes(section) {
+  const { mes, anio } = getMesFiltro();
+  return data[section].filter(r => r.fecha && r.fecha.startsWith(`${anio}-${mes}`));
+}
+
+function rptTotales(rows, extra) {
+  const neto = rows.reduce((a,r)=>a+n(r.neto),0);
+  const iva  = rows.reduce((a,r)=>a+n(r.iva),0);
+  const fov  = rows.reduce((a,r)=>a+n(r.fovial||0),0);
+  const cot  = rows.reduce((a,r)=>a+n(r.cotrans||0),0);
+  const tot  = rows.reduce((a,r)=>a+n(r.total),0);
+  return { neto, iva, fov, cot, tot };
+}
+
+function rptTableHTML(rows, showFuel, label) {
+  if (!rows.length) return `<div class="rpt-empty">Sin registros de ${label} en este período.</div>`;
+  const fuelTh = showFuel ? `<th class="num">FOVIAL</th><th class="num">COTRANS</th>` : '';
+  const t = rptTotales(rows);
+  const fuelFoot = showFuel ? `<td class="num fovial-col">${fmt(t.fov)}</td><td class="num cotrans-col">${fmt(t.cot)}</td>` : '';
+  const fuelTd = r => showFuel ? `<td class="num fovial-col">${fmt(r.fovial||0)}</td><td class="num cotrans-col">${fmt(r.cotrans||0)}</td>` : '';
+  return `<div class="rpt-table-wrap"><table>
+    <thead><tr><th>Fecha</th><th>N° Doc.</th><th>Tipo</th><th>Nombre</th><th>Concepto</th>
+    <th class="num">Neto</th><th class="num iva-col">IVA 13%</th>${fuelTh}<th class="num">Total</th></tr></thead>
+    <tbody>${rows.sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(r=>`<tr>
+      <td>${r.fecha}</td><td>${r.ndoc}</td>
+      <td>${r.tipo==='Crédito Fiscal'?'<span class="badge badge-ccf">CCF</span>':'<span class="badge badge-fac">FAC</span>'}</td>
+      <td>${r.nombre}</td><td>${r.concepto}</td>
+      <td class="num">${fmt(r.neto)}</td><td class="num iva-col">${fmt(r.iva)}</td>
+      ${fuelTd(r)}<td class="num"><strong>${fmt(r.total)}</strong></td>
+    </tr>`).join('')}</tbody>
+    <tfoot><tr><td colspan="${showFuel?5:5}" style="text-align:right;padding-right:12px;">TOTALES</td>
+      <td class="num">${fmt(t.neto)}</td><td class="num iva-col">${fmt(t.iva)}</td>
+      ${fuelFoot}<td class="num">${fmt(t.tot)}</td>
+    </tr></tfoot>
+  </table></div>`;
+}
+
+function rptCuentaTableHTML(rows, showFuel, label) {
+  if (!rows.length) return `<div class="rpt-empty">Sin registros de ${label} en este período.</div>`;
+  const fuelTh = showFuel ? `<th class="num">FOVIAL</th><th class="num">COTRANS</th>` : '';
+  const fuelTd = r => showFuel ? `<td class="num fovial-col">${fmt(r.fovial||0)}</td><td class="num cotrans-col">${fmt(r.cotrans||0)}</td>` : '';
+  const t = rptTotales(rows);
+  const fuelFoot = showFuel ? `<td class="num">${fmt(t.fov)}</td><td class="num">${fmt(t.cot)}</td>` : '';
+  return `<div class="rpt-table-wrap"><table>
+    <thead><tr><th>Emisión</th><th>Vence</th><th>N° Doc.</th><th>Nombre</th><th>Concepto</th>
+    <th class="num">Neto</th><th class="num iva-col">IVA 13%</th>${fuelTh}<th class="num">Total</th><th>Estado</th></tr></thead>
+    <tbody>${rows.sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(r=>{
+      const sc=r.estado==='Pagado'?'pagado':r.estado==='Vencido'?'vencido':'pend';
+      return `<tr>
+        <td>${r.fecha}</td><td>${r.fvence||'-'}</td><td>${r.ndoc}</td>
+        <td>${r.nombre}</td><td>${r.concepto}</td>
+        <td class="num">${fmt(r.neto)}</td><td class="num iva-col">${fmt(r.iva)}</td>
+        ${fuelTd(r)}<td class="num"><strong>${fmt(r.total)}</strong></td>
+        <td><span class="badge badge-${sc}">${r.estado}</span></td>
+      </tr>`;
+    }).join('')}</tbody>
+    <tfoot><tr><td colspan="${showFuel?6:6}" style="text-align:right;padding-right:12px;">TOTALES</td>
+      <td class="num">${fmt(t.neto)}</td><td class="num iva-col">${fmt(t.iva)}</td>
+      ${fuelFoot}<td class="num">${fmt(t.tot)}</td><td></td>
+    </tr></tfoot>
+  </table></div>`;
+}
+
+function renderReporte() {
+  const { mes, anio } = getMesFiltro();
+  const nombreMes = MESES[parseInt(mes)-1];
+  const ing = filtrarPorMes('ingresos');
+  const cos = filtrarPorMes('costos');
+  const gas = filtrarPorMes('gastos');
+  const cob = filtrarPorMes('cobrar');
+  const pag = filtrarPorMes('pagar');
+
+  const tIng = rptTotales(ing);
+  const tCos = rptTotales(cos);
+  const tGas = rptTotales(gas);
+  const tCob = rptTotales(cob);
+  const tPag = rptTotales(pag);
+
+  const utilBruta = tIng.neto - tCos.neto;
+  const resultado = tIng.neto - tCos.neto - tGas.neto;
+  const ivaDebito = tIng.iva;
+  const ivaCredito = tCos.iva + tGas.iva;
+  const ivaNeto = ivaDebito - ivaCredito;
+  const fovTotal = tCos.fov + tGas.fov + tPag.fov;
+  const cotTotal = tCos.cot + tGas.cot + tPag.cot;
+  const cobPend = cob.filter(r=>r.estado!=='Pagado').reduce((a,r)=>a+n(r.total),0);
+  const pagPend = pag.filter(r=>r.estado!=='Pagado').reduce((a,r)=>a+n(r.total),0);
+
+  const resultClass = resultado >= 0 ? 'positivo' : 'negativo';
+  const resultLabel = resultado >= 0 ? '✅ Utilidad del período' : '❌ Pérdida del período';
+
+  document.getElementById('rpt-body').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+      <h2 style="font-size:16px;font-weight:700;color:#1a1a2e;">Reporte Mensual — ${nombreMes} ${anio}</h2>
+      <span style="font-size:12px;color:#6b7a99;">Generado el ${new Date().toLocaleDateString('es-SV')}</span>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Resumen ejecutivo</div>
+      <div class="rpt-kpi-grid">
+        <div class="rpt-kpi ing"><div class="lbl">Ingresos Neto</div><div class="val">${fmt(tIng.neto)}</div></div>
+        <div class="rpt-kpi cos"><div class="lbl">Costos Neto</div><div class="val">${fmt(tCos.neto)}</div></div>
+        <div class="rpt-kpi gas"><div class="lbl">Gastos Neto</div><div class="val">${fmt(tGas.neto)}</div></div>
+        <div class="rpt-kpi util"><div class="lbl">Utilidad Bruta</div><div class="val" style="color:${utilBruta>=0?'#2563eb':'#dc2626'}">${fmt(utilBruta)}</div></div>
+        <div class="rpt-kpi iva"><div class="lbl">IVA Débito</div><div class="val">${fmt(ivaDebito)}</div></div>
+        <div class="rpt-kpi iva"><div class="lbl">IVA Crédito</div><div class="val">${fmt(ivaCredito)}</div></div>
+        <div class="rpt-kpi iva"><div class="lbl">IVA Neto</div><div class="val" style="color:${ivaNeto>=0?'#dc2626':'#16a34a'}">${fmt(Math.abs(ivaNeto))} ${ivaNeto>=0?'a pagar':'a favor'}</div></div>
+        <div class="rpt-kpi fov"><div class="lbl">FOVIAL</div><div class="val">${fmt(fovTotal)}</div></div>
+        <div class="rpt-kpi cot"><div class="lbl">COTRANS</div><div class="val">${fmt(cotTotal)}</div></div>
+      </div>
+      <div class="rpt-resultado-box ${resultClass}">
+        <div>
+          <div style="font-size:12px;font-weight:600;color:#6b7a99;margin-bottom:4px;">${resultLabel}</div>
+          <div class="big">${fmt(Math.abs(resultado))}</div>
+        </div>
+        <div style="text-align:right;font-size:13px;">
+          <div style="margin-bottom:4px;color:#6b7a99;">Por Cobrar pendiente: <strong style="color:#2563eb;">${fmt(cobPend)}</strong></div>
+          <div style="color:#6b7a99;">Por Pagar pendiente: <strong style="color:#dc2626;">${fmt(pagPend)}</strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Ingresos del período (${ing.length} registros)</div>
+      ${rptTableHTML(ing, false, 'ingresos')}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Costos del período (${cos.length} registros)</div>
+      ${rptTableHTML(cos, true, 'costos')}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Gastos del período (${gas.length} registros)</div>
+      ${rptTableHTML(gas, true, 'gastos')}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Cuentas por Cobrar del período (${cob.length} registros)</div>
+      ${rptCuentaTableHTML(cob, false, 'cuentas por cobrar')}
+    </div>
+
+    <div class="rpt-section">
+      <div class="rpt-section-title">Cuentas por Pagar del período (${pag.length} registros)</div>
+      ${rptCuentaTableHTML(pag, true, 'cuentas por pagar')}
+    </div>
+  `;
+}
+
+function exportReporteCSV() {
+  const { mes, anio } = getMesFiltro();
+  const nombreMes = MESES[parseInt(mes)-1];
+  let csv = `REPORTE MENSUAL - ${nombreMes} ${anio}\n\n`;
+
+  const secciones = [
+    { key:'ingresos', label:'INGRESOS', fuel:false },
+    { key:'costos',   label:'COSTOS',   fuel:true  },
+    { key:'gastos',   label:'GASTOS',   fuel:true  },
+    { key:'cobrar',   label:'CUENTAS POR COBRAR', fuel:false, cuenta:true },
+    { key:'pagar',    label:'CUENTAS POR PAGAR',  fuel:true,  cuenta:true },
+  ];
+
+  secciones.forEach(({ key, label, fuel, cuenta }) => {
+    const rows = filtrarPorMes(key);
+    csv += `${label}\n`;
+    const headers = ['Fecha','N° Doc','Tipo','Condición','Nombre','Concepto','Neto','IVA'];
+    if (fuel) headers.push('FOVIAL','COTRANS');
+    headers.push('Total');
+    if (cuenta) headers.push('Estado','Fecha Vence');
+    csv += headers.join(',') + '\n';
+    rows.forEach(r => {
+      const row = [r.fecha, r.ndoc, r.tipo, r.condicion, `"${r.nombre}"`, `"${r.concepto}"`, r.neto.toFixed(2), r.iva.toFixed(2)];
+      if (fuel) row.push((r.fovial||0).toFixed(2), (r.cotrans||0).toFixed(2));
+      row.push(r.total.toFixed(2));
+      if (cuenta) row.push(r.estado||'', r.fvence||'');
+      csv += row.join(',') + '\n';
+    });
+    const t = rptTotales(rows);
+    const totRow = ['','','','','','TOTAL', t.neto.toFixed(2), t.iva.toFixed(2)];
+    if (fuel) totRow.push(t.fov.toFixed(2), t.cot.toFixed(2));
+    totRow.push(t.tot.toFixed(2));
+    csv += totRow.join(',') + '\n\n';
+  });
+
+  const blob = new Blob(['\ufeff'+csv], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `reporte_${anio}_${mes}.csv`; a.click();
+}
+
+function printReporte() { window.print(); }
+
+
+// ===== EXPONER FUNCIONES AL SCOPE GLOBAL (onclick inline) =====
+window.switchTab         = switchTab;
+window.openModal         = openModal;
+window.closeModal        = closeModal;
+window.closeModalBg      = closeModalBg;
+window.saveRecord        = saveRecord;
+window.deleteRecord      = deleteRecord;
+window.toggleCredito     = toggleCredito;
+window.calcModal         = calcModal;
+window.exportCSV         = exportCSV;
+window.exportarRespaldo  = exportarRespaldo;
+window.importarRespaldo  = importarRespaldo;
+window.cerrarModalRestaurar = cerrarModalRestaurar;
+window.renderResumen     = renderResumen;
+window.renderReporte     = renderReporte;
+window.exportReporteCSV  = exportReporteCSV;
+window.printReporte      = printReporte;
+window.showToast         = showToast;
+
+// Init
+switchAuthTab('login');
+</script>
+</body>
+</html>
